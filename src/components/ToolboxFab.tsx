@@ -54,7 +54,14 @@ const TOOLS: { id: ToolId; icon: React.ElementType; label: string; desc: string 
   { id: "fidget", icon: Zap, label: "Fidget-Pause", desc: "Kurze Bewegung zwischendurch" },
 ];
 
-export function ToolboxFab() {
+/**
+ * `oben`: Während einer Routine sitzt der Knopf oben rechts und scrollt mit,
+ * damit er «Erledigt» nicht überdeckt. Alle Werkzeuge bleiben erreichbar.
+ */
+export function ToolboxFab({ oben = false }: { oben?: boolean }) {
+  const platz = oben
+    ? "absolute right-4 top-[calc(var(--despia-header-height,0px)+0.375rem)]"
+    : "fixed bottom-20 right-4";
   const [open, setOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<ToolId | null>(null);
   const activeTimer = useActiveTimer();
@@ -83,7 +90,7 @@ export function ToolboxFab() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="ADHS-Toolbox"
-        className="fixed bottom-20 right-4 z-50 grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95"
+        className={`${platz} z-50 grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95`}
       >
         <Briefcase className="h-5 w-5" />
       </button>
@@ -108,7 +115,7 @@ export function ToolboxFab() {
           else if (bd.active) setActiveTool("bodyDoubling");
         }}
         aria-label="Timer öffnen"
-        className="fixed bottom-20 right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-card shadow-lg ring-1 ring-border transition-transform active:scale-95"
+        className={`${platz} z-50 grid h-14 w-14 place-items-center rounded-full bg-card shadow-lg ring-1 ring-border transition-transform active:scale-95`}
       >
         {isCountdown ? (
           <>
