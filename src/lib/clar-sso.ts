@@ -1,3 +1,4 @@
+import { isTrustedSender } from "@/lib/trusted-sender";
 import { supabase } from "@/integrations/supabase/client";
 
 export const CLAR_SSO_PENDING_KEY = "clar_sso_pending";
@@ -32,6 +33,7 @@ export async function requestParentSession(): Promise<boolean> {
       }, 1500);
       function handler(e: MessageEvent) {
         if (!e.data || e.data.type !== "clar_session") return;
+        if (!isTrustedSender(e.origin)) return;
         window.removeEventListener("message", handler);
         clearTimeout(timeout);
         if (e.data.access_token && e.data.refresh_token) {

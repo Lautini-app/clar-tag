@@ -21,6 +21,7 @@
 //     clar:signed-in      payload: { userId: string }
 //     clar:signed-out     payload: none
 
+import { isTrustedSender } from "@/lib/trusted-sender";
 import type { SupabaseClient } from "@supabase/supabase-js";
 type AnySupabaseClient = SupabaseClient<any, any, any, any, any>;
 
@@ -129,6 +130,7 @@ export function initEmbeddedShellBridge(supabase: AnySupabaseClient): () => void
   if (!isEmbeddedShell()) return () => {};
 
   const onMessage = async (evt: MessageEvent) => {
+    if (!isTrustedSender(evt.origin)) return;
     const msg = parseInbound(evt.data);
     if (!msg) return;
 
