@@ -187,7 +187,9 @@ export const claimPin = createServerFn({ method: "POST" })
     const { supabase } = context;
     const { data: row, error } = await supabase
       .rpc("claim_pin", { _pin: data.pin })
-      .single<{ member_id: string; family_id: string; name: string }>();
+      .maybeSingle<{ member_id: string; family_id: string; name: string }>();
     if (error) throw new Error(error.message);
-    return { memberId: row!.member_id, familyId: row!.family_id, name: row!.name };
+    // Leeres Ergebnis = falsche PIN. Der Fehlversuch ist in der DB gezählt.
+    if (!row) throw new Error("PIN ungültig oder abgelaufen");
+    return { memberId: row.member_id, familyId: row.family_id, name: row.name };
   });
