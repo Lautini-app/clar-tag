@@ -5,6 +5,7 @@ import { ToolboxFab } from "./ToolboxFab";
 import { useAuth } from "@/hooks/use-auth";
 import { useFamily } from "@/hooks/use-family";
 import { getEmailConsent } from "@/lib/email-consent";
+import { ZugangGate } from "@/components/ZugangGate";
 import { EmailConsentModal } from "@/components/EmailConsentModal";
 
 const PUBLIC_ROUTES = new Set(["/login", "/verbinden"]);
@@ -46,11 +47,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       data-stage={stage ?? "admin"}
     >
       {needsConsentCheck ? (
-        <ConsentGate userId={userId!}>
-          <main className={showNav ? "pb-24" : ""}>{children}</main>
-          {showNav && <BottomNav />}
-          {showNav && <ToolboxFab />}
-        </ConsentGate>
+        <ZugangGate userId={userId!}>
+          <ConsentGate userId={userId!}>
+            <main className={showNav ? "pb-24" : ""}>{children}</main>
+            {showNav && <BottomNav />}
+            {showNav && <ToolboxFab />}
+          </ConsentGate>
+        </ZugangGate>
       ) : (
         <>
           <main className={showNav ? "pb-24" : ""}>{children}</main>
