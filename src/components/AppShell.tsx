@@ -20,6 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Stufe 1 "Begleitet" → vereinfachte Ansicht, keine Bottom-Nav
   const simplified = stage === "begleitet";
   const showNav = !isPublic && !simplified;
+  const inRoutine = loc.pathname.startsWith("/run/");
 
   useEffect(() => {
     if (loading) return;
@@ -49,16 +50,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       {needsConsentCheck ? (
         <ZugangGate userId={userId!}>
           <ConsentGate userId={userId!}>
-            <main className={showNav ? "pb-24" : ""}>{children}</main>
+            <main className={showNav ? "pb-24 [--nav-space:6rem]" : ""}>{children}</main>
             {showNav && <BottomNav />}
-            {showNav && <ToolboxFab />}
+            {showNav && <ToolboxFab oben={inRoutine} />}
           </ConsentGate>
         </ZugangGate>
       ) : (
         <>
-          <main className={showNav ? "pb-24" : ""}>{children}</main>
+          <main className={showNav ? "pb-24 [--nav-space:6rem]" : ""}>{children}</main>
           {showNav && <BottomNav />}
-          {showNav && <ToolboxFab />}
+          {showNav && <ToolboxFab oben={inRoutine} />}
         </>
       )}
     </div>

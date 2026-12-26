@@ -11,6 +11,8 @@ import { RingTimer } from "@/components/RingTimer";
 import { recordCompletion } from "@/lib/completions.functions";
 import { markTodayScheduleDone } from "@/lib/schedules.functions";
 import { useFamily } from "@/hooks/use-family";
+import { useAuth } from "@/hooks/use-auth";
+import { clearRun, loadRun, runKey, saveRun, type RunProgress } from "@/lib/run-progress";
 import { setStatus, clearStatus } from "@/lib/member-status";
 import { Sym } from "@/components/Sym";
 import { AbschlussPunkte } from "@/components/AbschlussPunkte";
@@ -34,6 +36,25 @@ function Runner() {
   const [pauseUntil, setPauseUntil] = useState(0);
   
   const [overrides, setOverrides] = useState<Record<number, number>>({});
+
+  // Unterbrochene Routine: Schritt merken und beim nächsten Öffnen anbieten.
+  const { user } = useAuth();
+  const progressKey = runKey(user?.id, activeMember?.id, workflowId);
+  const [saved, setSaved] = useState<RunProgress | null>(null);
+  useEffect(() => {
+    if (!workflow || phase !== "intro") return;
+    const next = loadRun(progressKey, workflow.steps);
+    // Gleicher Stand: altes Objekt behalten, sonst rendert die Seite endlos.
+    setSaved((prev) => (prev?.idx === next?.idx && prev?.grade === next?.grade ? prev : next));
+  }, [workflow, phase, progressKey]);
+  useEffect(() => {
+    if (!workflow) return;
+    if (phase === "done") clearRun(progressKey);
+    else if (phase === "step") {
+      if (idx > 0) saveRun(progressKey, { idx, grade }, workflow.steps[grade]);
+      else clearRun(progressKey);
+    }
+  }, [workflow, phase, idx, grade, progressKey]);
 
   const recordedRef = useRef<string | null>(null);
   const recordFn = useServerFn(recordCompletion);
@@ -131,7 +152,7 @@ function Runner() {
   // ───────── INTRO ─────────
   if (phase === "intro") {
     return (
-      <div className="px-5 pb-10 pt-6">
+      <div className="px-5 pb-10 pt-[calc(1.5rem+var(--despia-header-height,0px))]">
         <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground">
           <ChevronLeft className="h-4 w-4" /> Heute
         </Link>
@@ -164,11 +185,27 @@ function Runner() {
           </>
         )}
 
+        {saved && (
+          <button
+            onClick={() => {
+              setGrade(saved.grade);
+              setIdx(saved.idx);
+              setPhase("step");
+            }}
+            className="mt-8 w-full rounded-[var(--radius-md)] bg-primary px-4 py-4 text-base font-medium text-primary-foreground"
+          >
+            Weiter bei Schritt {saved.idx + 1} von {workflow.steps[saved.grade].length}
+          </button>
+        )}
         <button
           onClick={() => setPhase("step")}
-          className="mt-8 w-full rounded-[var(--radius-md)] bg-primary px-4 py-4 text-base font-medium text-primary-foreground"
+          className={
+            saved
+              ? "mt-2 w-full rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-foreground"
+              : "mt-8 w-full rounded-[var(--radius-md)] bg-primary px-4 py-4 text-base font-medium text-primary-foreground"
+          }
         >
-          Routine starten
+          {saved ? "Von vorne starten" : "Routine starten"}
         </button>
         <button
           onClick={() => navigate({ to: "/" })}
@@ -227,7 +264,7 @@ function Runner() {
   const pct = (idx + 1) / steps.length;
 
   return (
-    <div className="flex min-h-screen flex-col px-5 pb-10 pt-6">
+    <div className="flex min-h-[calc(100dvh-var(--nav-space,0px))] flex-col px-5 pb-4 pt-[calc(1.5rem+var(--despia-header-height,0px))]">
       <div className="flex items-center justify-between gap-3">
         <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground">
           <ChevronLeft className="h-4 w-4" /> Abbrechen
@@ -257,7 +294,7 @@ function Runner() {
         </span>
       </div>
 
-      <div className="mt-10 flex flex-1 flex-col items-center justify-center text-center">
+      <div className="mt-6 flex flex-1 flex-col items-center justify-center text-center">
         <div className="text-7xl"><Sym e={step.emoji} /></div>
         <h1 className="mt-6 text-3xl font-semibold leading-tight text-foreground">
           {step.text}
