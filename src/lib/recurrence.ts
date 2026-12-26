@@ -1,3 +1,5 @@
+import { tagPlus, wochentag, zuercherZeit } from "./zeitzone";
+
 export type RecurrenceType = "once" | "daily" | "weekly" | "custom";
 
 export type Recurrence = {
@@ -16,44 +18,23 @@ export function generateDates(
   rec: Pick<Recurrence, "recurrence_type" | "recurrence_days" | "recurrence_time" | "recurrence_start" | "recurrence_end">,
   weeks: number,
 ): Date[] {
-  const start = parseLocalDate(rec.recurrence_start);
-  const endLimit = new Date(start);
-  endLimit.setDate(endLimit.getDate() + weeks * 7);
-
-  const hardEnd = rec.recurrence_end ? parseLocalDate(rec.recurrence_end) : null;
-  if (hardEnd && hardEnd < endLimit) {
-    endLimit.setTime(hardEnd.getTime());
-    endLimit.setDate(endLimit.getDate() + 1);
-  }
-
+  // Gerechnet wird in Schweizer Zeit, denn diese Funktion läuft auf dem Server (UTC).
   const [hh, mm] = rec.recurrence_time.split(":").map(Number);
+  const jetzt = new Date();
   const dates: Date[] = [];
-  const cursor = new Date(start);
 
   if (rec.recurrence_type === "once") {
-    const d = new Date(start);
-    d.setHours(hh, mm, 0, 0);
-    if (d >= new Date()) dates.push(d);
+    const d = zuercherZeit(rec.recurrence_start, hh, mm);
+    if (d >= jetzt) dates.push(d);
     return dates;
   }
 
-  while (cursor < endLimit) {
-    const jsDay = cursor.getDay();
-    const isoDay = jsDay === 0 ? 6 : jsDay - 1; // 0=Mo..6=So
-
-    let include = false;
-    if (rec.recurrence_type === "daily") {
-      include = true;
-    } else if (rec.recurrence_type === "weekly" || rec.recurrence_type === "custom") {
-      include = rec.recurrence_days.includes(isoDay);
-    }
-
-    if (include) {
-      const d = new Date(cursor);
-      d.setHours(hh, mm, 0, 0);
-      if (d >= new Date()) dates.push(d);
-    }
-    cursor.setDate(cursor.getDate() + 1);
+  for (let i = 0; i < weeks * 7; i++) {
+    const tag = tagPlus(rec.recurrence_start, i);
+    if (rec.recurrence_end && tag > rec.recurrence_end) break;
+    if (rec.recurrence_type !== "daily" && !rec.recurrence_days.includes(wochentag(tag))) continue;
+    const d = zuercherZeit(tag, hh, mm);
+    if (d >= jetzt) dates.push(d);
   }
 
   return dates;

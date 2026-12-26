@@ -7,7 +7,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const Route = createFileRoute("/api/calendar/$token")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         // Accept both /api/calendar/[token] and /api/calendar/[token].ics
         const token = (params.token ?? "").replace(/\.ics$/i, "").trim();
 
@@ -58,6 +58,7 @@ export const Route = createFileRoute("/api/calendar/$token")({
           recurrencesRes.data ?? [],
           [],
           workflowsRes.data ?? [],
+          new URL(request.url).searchParams.get("alarm") === "1",
         );
 
         return new Response(ical, {
