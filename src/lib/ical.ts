@@ -1,3 +1,5 @@
+import { tagPlus, wochentag, zuercherIcal, zuercherZeit } from "./zeitzone";
+
 const ICAL_DAY = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"] as const;
 
 type ScheduleRow = {
@@ -30,6 +32,7 @@ export function generateIcal(
   recurrences: RecurrenceRow[],
   workflows: WorkflowInfo[],
   userWorkflows: WorkflowInfo[],
+  mitAlarm = false,
 ): string {
   const wfMap = new Map<string, string>();
   for (const w of workflows) wfMap.set(w.id, w.name);
@@ -40,6 +43,13 @@ export function generateIcal(
     if (wfKey) return wfKey;
     return "Routine";
   }
+
+  const stempel = `DTSTAMP:${fmtUtc(new Date())}`;
+  // Alarm nur auf Wunsch (?alarm=1): bestehende Abos sollen nicht plötzlich klingeln.
+  const alarm = (name: string) =>
+    mitAlarm
+      ? ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escIcal(name)}`, "TRIGGER:PT0S", "END:VALARM"]
+      : [];
 
   const lines: string[] = [
     "BEGIN:VCALENDAR",
@@ -58,20 +68,22 @@ export function generateIcal(
     if (rec.recurrence_type === "once") continue;
     const name = resolveName(rec.workflow_id, rec.workflow_key);
     const [hh, mm] = rec.recurrence_time.split(":").map(Number);
-    const start = parseLocalDate(rec.recurrence_start);
-    start.setHours(hh, mm, 0, 0);
-    const end = new Date(start);
-    end.setMinutes(end.getMinutes() + 30);
+    const ersterTag = ersterTermin(rec);
+    if (!ersterTag || (rec.recurrence_end && ersterTag > rec.recurrence_end)) continue;
+    const start = zuercherZeit(ersterTag, hh, mm);
+    const end = new Date(start.getTime() + 30 * 60_000);
 
     const rrule = buildRrule(rec);
     lines.push(
       "BEGIN:VEVENT",
       `UID:rec-${rec.id}@clartag.lautini.ch`,
-      `DTSTART;TZID=Europe/Zurich:${fmtLocal(start)}`,
-      `DTEND;TZID=Europe/Zurich:${fmtLocal(end)}`,
+      stempel,
+      `DTSTART;TZID=Europe/Zurich:${zuercherIcal(start)}`,
+      `DTEND;TZID=Europe/Zurich:${zuercherIcal(end)}`,
       `SUMMARY:${escIcal(name)}`,
       `DESCRIPTION:clar·tag Routine`,
       rrule,
+      ...alarm(name),
       "END:VEVENT",
     );
   }
@@ -87,17 +99,29 @@ export function generateIcal(
     lines.push(
       "BEGIN:VEVENT",
       `UID:sched-${s.id}@clartag.lautini.ch`,
-      `DTSTART;TZID=Europe/Zurich:${fmtLocal(start)}`,
-      `DTEND;TZID=Europe/Zurich:${fmtLocal(end)}`,
+      stempel,
+      `DTSTART;TZID=Europe/Zurich:${zuercherIcal(start)}`,
+      `DTEND;TZID=Europe/Zurich:${zuercherIcal(end)}`,
       `SUMMARY:${escIcal(name)}`,
       `DESCRIPTION:clar·tag Routine`,
-      `STATUS:${s.status === "done" ? "COMPLETED" : s.status === "skipped" ? "CANCELLED" : "CONFIRMED"}`,
+      `STATUS:${s.status === "skipped" ? "CANCELLED" : "CONFIRMED"}`,
+      ...(s.status === "planned" ? alarm(name) : []),
       "END:VEVENT",
     );
   }
 
   lines.push("END:VCALENDAR");
   return lines.join("\r\n");
+}
+
+/** Erster Tag, an dem die Routine wirklich stattfindet (nicht zwingend der Starttag). */
+function ersterTermin(rec: RecurrenceRow): string | null {
+  if (rec.recurrence_type === "daily") return rec.recurrence_start;
+  for (let i = 0; i < 7; i++) {
+    const tag = tagPlus(rec.recurrence_start, i);
+    if (rec.recurrence_days.includes(wochentag(tag))) return tag;
+  }
+  return null;
 }
 
 function buildRrule(rec: RecurrenceRow): string {
@@ -111,26 +135,15 @@ function buildRrule(rec: RecurrenceRow): string {
     rule = `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`;
   }
   if (rec.recurrence_end) {
-    const end = parseLocalDate(rec.recurrence_end);
-    end.setHours(23, 59, 59, 0);
+    const end = new Date(zuercherZeit(tagPlus(rec.recurrence_end, 1), 0, 0).getTime() - 1000);
     rule += `;UNTIL=${fmtUtc(end)}`;
   }
   return rule;
 }
 
-function fmtLocal(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-}
-
 function fmtUtc(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
-}
-
-function parseLocalDate(s: string): Date {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
 }
 
 function escIcal(s: string): string {
