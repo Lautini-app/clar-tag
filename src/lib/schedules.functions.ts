@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { tagPlus, zuercherTag, zuercherZeit } from "./zeitzone";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -112,10 +113,9 @@ export const markTodayScheduleDone = createServerFn({ method: "POST" })
   .inputValidator((input) => markDoneSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setDate(endOfDay.getDate() + 1);
+    const heute = zuercherTag(new Date());
+    const startOfDay = zuercherZeit(heute, 0, 0);
+    const endOfDay = zuercherZeit(tagPlus(heute, 1), 0, 0);
 
     let query = supabase
       .from("workflow_schedules")

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateDates, type Recurrence } from "./recurrence";
+import { tagPlus, zuercherTag } from "./zeitzone";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -128,12 +129,9 @@ export const extendRecurrenceSchedules = createServerFn({ method: "POST" })
 
       if (latestDate >= fourWeeksOut) continue;
 
-      const extendStart = new Date(latestDate);
-      extendStart.setDate(extendStart.getDate() + 1);
-
       const extendRec = {
         ...rec,
-        recurrence_start: `${extendStart.getFullYear()}-${String(extendStart.getMonth() + 1).padStart(2, "0")}-${String(extendStart.getDate()).padStart(2, "0")}`,
+        recurrence_start: tagPlus(zuercherTag(latestDate), 1),
       };
       const dates = generateDates(extendRec, 4);
       const newDates = dates.filter((d) => d > latestDate);

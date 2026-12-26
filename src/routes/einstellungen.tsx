@@ -368,6 +368,7 @@ function CalendarSubscription() {
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [mitAlarm, setMitAlarm] = useState(false);
 
   const getToken = useServerFn(getOrCreateCalendarToken);
   const doReset = useServerFn(resetCalendarToken);
@@ -385,7 +386,7 @@ function CalendarSubscription() {
   }, [getToken]);
 
   const calUrl = token
-    ? `${typeof window !== "undefined" ? window.location.origin : ""}/api/calendar/${token}`
+    ? `${typeof window !== "undefined" ? window.location.origin : ""}/api/calendar/${token}${mitAlarm ? "?alarm=1" : ""}`
     : null;
 
   async function copyUrl() {
@@ -431,6 +432,21 @@ function CalendarSubscription() {
           </button>
         ) : (
           <>
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={mitAlarm}
+                onChange={(e) => setMitAlarm(e.target.checked)}
+                className="h-4 w-4"
+              />
+              Mit Alarm zur Startzeit
+            </label>
+            {mitAlarm && (
+              <p className="text-xs text-muted-foreground">
+                Der Alarm gilt für Abos mit dieser Adresse. Hast du schon ein Abo, ersetze es
+                durch das neue. Google Kalender übernimmt Alarme aus Abos in der Regel nicht.
+              </p>
+            )}
             <div className="flex gap-2">
               <input
                 readOnly
